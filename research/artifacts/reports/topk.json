@@ -1,0 +1,108 @@
+{
+  "query": {
+    "user_id": 200000,
+    "cohort": "pizza",
+    "profile": {
+      "user_id": 200000,
+      "kitchens": [
+        [
+          "Итальянская",
+          3
+        ]
+      ],
+      "dish_types": [
+        [
+          "Паста",
+          1
+        ],
+        [
+          "Пицца",
+          1
+        ],
+        [
+          "Тирамису",
+          1
+        ]
+      ],
+      "last_orders": [
+        [
+          "Паста",
+          1
+        ],
+        [
+          "Пицца",
+          1
+        ],
+        [
+          "Тирамису",
+          1
+        ]
+      ]
+    }
+  },
+  "top10": [
+    {
+      "user_id": 100480,
+      "cohort": "pizza",
+      "cosine": 0.9810219069684415,
+      "true_similarity": 0.9635338098766366
+    },
+    {
+      "user_id": 100000,
+      "cohort": "pizza",
+      "cosine": 0.9808710194926298,
+      "true_similarity": 0.9148216890246113
+    },
+    {
+      "user_id": 100600,
+      "cohort": "pizza",
+      "cosine": 0.9799824553811862,
+      "true_similarity": 0.9270458457049882
+    },
+    {
+      "user_id": 100468,
+      "cohort": "pizza",
+      "cosine": 0.9794600692355864,
+      "true_similarity": 0.9666477837184139
+    },
+    {
+      "user_id": 100540,
+      "cohort": "pizza",
+      "cosine": 0.9794227644387639,
+      "true_similarity": 0.9510699321255873
+    },
+    {
+      "user_id": 100900,
+      "cohort": "pizza",
+      "cosine": 0.9793776784113915,
+      "true_similarity": 0.9560488826430369
+    },
+    {
+      "user_id": 100132,
+      "cohort": "pizza",
+      "cosine": 0.9789506261102887,
+      "true_similarity": 0.9648503866561075
+    },
+    {
+      "user_id": 100396,
+      "cohort": "pizza",
+      "cosine": 0.9769922396980006,
+      "true_similarity": 0.9161927392435079
+    },
+    {
+      "user_id": 100360,
+      "cohort": "pizza",
+      "cosine": 0.9762491528375467,
+      "true_similarity": 0.9219815857951972
+    },
+    {
+      "user_id": 100036,
+      "cohort": "pizza",
+      "cosine": 0.9756529368881932,
+      "true_similarity": 0.8478150209985322
+    }
+  ],
+  "top5_precision": 1.0,
+  "random_precision": 0.08334,
+  "mean_true_similarity_top5": 0.9446238120900474
+}

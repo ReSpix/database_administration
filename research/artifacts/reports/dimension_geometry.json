@@ -1,0 +1,180 @@
+{
+  "rows": [
+    {
+      "name": "base_text_384",
+      "kind": "base",
+      "dim": 384,
+      "cosine_mean": 0.9262393424643128,
+      "cosine_std": 0.034188931207220795,
+      "cosine_fraction_abs_lt_0.1": 0.0,
+      "same_cohort_mean": 0.9783376704820828,
+      "different_cohort_mean": 0.9159939892936129,
+      "cohort_gap": 0.06234368118846989
+    },
+    {
+      "name": "pca_16",
+      "kind": "pca",
+      "dim": 16,
+      "cosine_mean": 0.08991321104205717,
+      "cosine_std": 0.39034561722479777,
+      "cosine_fraction_abs_lt_0.1": 0.28265330661322646,
+      "same_cohort_mean": 0.8105741337245788,
+      "different_cohort_mean": -0.05180776063071068,
+      "cohort_gap": 0.8623818943552894
+    },
+    {
+      "name": "pca_32",
+      "kind": "pca",
+      "dim": 32,
+      "cosine_mean": 0.14078021470093166,
+      "cosine_std": 0.34453328766486613,
+      "cosine_fraction_abs_lt_0.1": 0.371374749498998,
+      "same_cohort_mean": 0.778128745865974,
+      "different_cohort_mean": 0.015442971778557978,
+      "cohort_gap": 0.762685774087416
+    },
+    {
+      "name": "pca_64",
+      "kind": "pca",
+      "dim": 64,
+      "cosine_mean": 0.15868385023373446,
+      "cosine_std": 0.3245641226984925,
+      "cosine_fraction_abs_lt_0.1": 0.4035110220440882,
+      "same_cohort_mean": 0.758451355171925,
+      "different_cohort_mean": 0.040737072626871665,
+      "cohort_gap": 0.7177142825450533
+    },
+    {
+      "name": "pca_128",
+      "kind": "pca",
+      "dim": 128,
+      "cosine_mean": 0.16314027504907702,
+      "cosine_std": 0.31726463878798533,
+      "cosine_fraction_abs_lt_0.1": 0.4133306613226453,
+      "same_cohort_mean": 0.7489007431730932,
+      "different_cohort_mean": 0.04794803956470352,
+      "cohort_gap": 0.7009527036083897
+    },
+    {
+      "name": "pca_256",
+      "kind": "pca",
+      "dim": 256,
+      "cosine_mean": 0.16535227537482275,
+      "cosine_std": 0.31471878487094035,
+      "cosine_fraction_abs_lt_0.1": 0.41637675350701403,
+      "same_cohort_mean": 0.7462519761287143,
+      "different_cohort_mean": 0.05111593003668493,
+      "cohort_gap": 0.6951360460920294
+    },
+    {
+      "name": "svd_16",
+      "kind": "svd",
+      "dim": 16,
+      "cosine_mean": 0.17829273320003927,
+      "cosine_std": 0.3520982037718501,
+      "cosine_fraction_abs_lt_0.1": 0.7792464929859719,
+      "same_cohort_mean": 0.8972910092866967,
+      "different_cohort_mean": 0.036898727904520257,
+      "cohort_gap": 0.8603922813821765
+    },
+    {
+      "name": "hash_16",
+      "kind": "hash",
+      "dim": 16,
+      "cosine_mean": 0.07198044977997124,
+      "cosine_std": 0.4520188930418206,
+      "cosine_fraction_abs_lt_0.1": 0.2550941883767535,
+      "same_cohort_mean": 0.786669455796449,
+      "different_cohort_mean": -0.06856611961008342,
+      "cohort_gap": 0.8552355754065324
+    },
+    {
+      "name": "svd_32",
+      "kind": "svd",
+      "dim": 32,
+      "cosine_mean": 0.15737264978790885,
+      "cosine_std": 0.3146253719321465,
+      "cosine_fraction_abs_lt_0.1": 0.7805290581162324,
+      "same_cohort_mean": 0.7990063357856929,
+      "different_cohort_mean": 0.03119271332194204,
+      "cohort_gap": 0.7678136224637508
+    },
+    {
+      "name": "hash_32",
+      "kind": "hash",
+      "dim": 32,
+      "cosine_mean": 0.16506727389152673,
+      "cosine_std": 0.3366483160578872,
+      "cosine_fraction_abs_lt_0.1": 0.4615310621242485,
+      "same_cohort_mean": 0.7659606955791216,
+      "different_cohort_mean": 0.046899080066958754,
+      "cohort_gap": 0.7190616155121629
+    },
+    {
+      "name": "svd_64",
+      "kind": "svd",
+      "dim": 64,
+      "cosine_mean": 0.14668376061255659,
+      "cosine_std": 0.29502264102931486,
+      "cosine_fraction_abs_lt_0.1": 0.7816352705410822,
+      "same_cohort_mean": 0.7441945431620747,
+      "different_cohort_mean": 0.029180776861655676,
+      "cohort_gap": 0.715013766300419
+    },
+    {
+      "name": "hash_64",
+      "kind": "hash",
+      "dim": 64,
+      "cosine_mean": 0.17067012574776066,
+      "cosine_std": 0.31797891677011214,
+      "cosine_fraction_abs_lt_0.1": 0.529314629258517,
+      "same_cohort_mean": 0.7709320089898789,
+      "different_cohort_mean": 0.05262612658856808,
+      "cohort_gap": 0.7183058824013109
+    },
+    {
+      "name": "svd_128",
+      "kind": "svd",
+      "dim": 128,
+      "cosine_mean": 0.14668192949291486,
+      "cosine_std": 0.295018630252819,
+      "cosine_fraction_abs_lt_0.1": 0.7816352705410822,
+      "same_cohort_mean": 0.7441835564464558,
+      "different_cohort_mean": 0.029180746228091782,
+      "cohort_gap": 0.7150028102183641
+    },
+    {
+      "name": "hash_128",
+      "kind": "hash",
+      "dim": 128,
+      "cosine_mean": 0.146114098337345,
+      "cosine_std": 0.3191026347626067,
+      "cosine_fraction_abs_lt_0.1": 0.6529218436873747,
+      "same_cohort_mean": 0.7713744274721752,
+      "different_cohort_mean": 0.02315405068611425,
+      "cohort_gap": 0.748220376786061
+    },
+    {
+      "name": "svd_256",
+      "kind": "svd",
+      "dim": 256,
+      "cosine_mean": 0.14668192949291486,
+      "cosine_std": 0.295018630252819,
+      "cosine_fraction_abs_lt_0.1": 0.7816352705410822,
+      "same_cohort_mean": 0.7441835564464558,
+      "different_cohort_mean": 0.029180746228091782,
+      "cohort_gap": 0.7150028102183641
+    },
+    {
+      "name": "hash_256",
+      "kind": "hash",
+      "dim": 256,
+      "cosine_mean": 0.14975445928216333,
+      "cosine_std": 0.3102844393077031,
+      "cosine_fraction_abs_lt_0.1": 0.7413707414829659,
+      "same_cohort_mean": 0.7651880003845859,
+      "different_cohort_mean": 0.028726890421639364,
+      "cohort_gap": 0.7364611099629466
+    }
+  ]
+}

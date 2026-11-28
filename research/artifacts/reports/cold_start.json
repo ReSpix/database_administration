@@ -1,0 +1,114 @@
+{
+  "variants": {
+    "empty": {
+      "metrics": {
+        "precision@5": 0.06666666666666667,
+        "random_precision@5": 0.08333333333333333,
+        "mean_true_similarity@5": 0.15168464832482692,
+        "mean_nearest_cosine": 0.8849273995311308,
+        "mean_similarity_to_cohort_centroid": 0.8392423725227381,
+        "norm_mean": 1.0
+      },
+      "history_size_mean": 0.0
+    },
+    "minimal": {
+      "metrics": {
+        "precision@5": 0.5166666666666667,
+        "random_precision@5": 0.08333333333333333,
+        "mean_true_similarity@5": 0.6984315281732831,
+        "mean_nearest_cosine": 0.9585239472219849,
+        "mean_similarity_to_cohort_centroid": 0.9226369162963165,
+        "norm_mean": 1.0
+      },
+      "history_size_mean": 0.0
+    },
+    "one_order": {
+      "metrics": {
+        "precision@5": 0.75,
+        "random_precision@5": 0.08333333333333333,
+        "mean_true_similarity@5": 0.7834984864019038,
+        "mean_nearest_cosine": 0.9795943806658229,
+        "mean_similarity_to_cohort_centroid": 0.9592384940018626,
+        "norm_mean": 1.0
+      },
+      "history_size_mean": 3.0
+    },
+    "few_orders": {
+      "metrics": {
+        "precision@5": 0.9500000000000001,
+        "random_precision@5": 0.08333333333333333,
+        "mean_true_similarity@5": 0.8874791714555426,
+        "mean_nearest_cosine": 0.9801073493060812,
+        "mean_similarity_to_cohort_centroid": 0.9741335100140249,
+        "norm_mean": 1.0
+      },
+      "history_size_mean": 9.083333333333334
+    },
+    "full_history": {
+      "metrics": {
+        "precision@5": 1.0,
+        "random_precision@5": 0.08333333333333333,
+        "mean_true_similarity@5": 0.9273322369763962,
+        "mean_nearest_cosine": 0.9878984757183727,
+        "mean_similarity_to_cohort_centroid": 0.9851274830606714,
+        "norm_mean": 1.0
+      },
+      "history_size_mean": 23.0
+    },
+    "empty_with_extras": {
+      "metrics": {
+        "precision@5": 0.8333333333333334,
+        "random_precision@5": 0.08333333333333333,
+        "mean_true_similarity@5": 0.9037383334036937,
+        "mean_nearest_cosine": 0.8983457893264064,
+        "mean_similarity_to_cohort_centroid": 0.8902025126387204,
+        "norm_mean": 1.0
+      },
+      "history_size_mean": 0.0
+    }
+  },
+  "empty_collapse": {
+    "pairwise_cosine_mean": 0.9941602646480134,
+    "pairwise_cosine_min": 0.9788838152188135,
+    "pairwise_cosine_max": 0.99926692466734,
+    "norms_mean": 3.4071309566497803,
+    "norms_std": 0.027329223230481148
+  },
+  "fallback": {
+    "global_popularity": {
+      "precision@5": 0.08333333333333333,
+      "random_precision@5": 0.08333333333333333,
+      "mean_true_similarity@5": 0.3930610270202715,
+      "mean_nearest_cosine": 0.9886973654319271,
+      "mean_similarity_to_cohort_centroid": 0.974817945907695
+    },
+    "declared_category_prior": {
+      "precision@5": 1.0,
+      "random_precision@5": 0.08333333333333333,
+      "mean_true_similarity@5": 0.9558030810583591,
+      "mean_nearest_cosine": 0.9966392760538533,
+      "mean_similarity_to_cohort_centroid": 1.0
+    },
+    "extras_embedding": {
+      "precision@5": 0.8333333333333334,
+      "random_precision@5": 0.08333333333333333,
+      "mean_true_similarity@5": 0.9037383334036937,
+      "mean_nearest_cosine": 0.8983457893264064,
+      "mean_similarity_to_cohort_centroid": 0.8902025126387204
+    },
+    "hybrid_prior_plus_extras": {
+      "precision@5": 0.9833333333333334,
+      "random_precision@5": 0.08333333333333333,
+      "mean_true_similarity@5": 0.9543830868670936,
+      "mean_nearest_cosine": 0.9804120754333673,
+      "mean_similarity_to_cohort_centroid": 0.9823152966465912
+    },
+    "minimal_plus_prior": {
+      "precision@5": 0.75,
+      "random_precision@5": 0.08333333333333333,
+      "mean_true_similarity@5": 0.8553408485266608,
+      "mean_nearest_cosine": 0.9817248829275408,
+      "mean_similarity_to_cohort_centroid": 0.9804629144142326
+    }
+  }
+}
