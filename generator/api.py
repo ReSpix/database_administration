@@ -32,21 +32,37 @@ class HttpApiClient(ApiClient):
         timeout: float | None = None,
         max_retries: int | None = None,
         retry_backoff: float | None = None,
+        max_connections: int = 100,
+        max_keepalive_connections: int | None = None,
     ) -> None:
+        if max_connections < 1:
+            raise ValueError("max_connections must be positive")
+        if max_keepalive_connections is None:
+            max_keepalive_connections = min(20, max_connections)
+        if not (0 <= max_keepalive_connections <= max_connections):
+            raise ValueError("max_keepalive_connections must be between 0 and max_connections")
+
         self.base_url = (base_url or settings.api_base_url).rstrip("/")
         self.timeout = timeout if timeout is not None else settings.api_timeout
         self.max_retries = max_retries if max_retries is not None else settings.api_max_retries
         self.retry_backoff = retry_backoff if retry_backoff is not None else settings.api_retry_backoff
+        self.max_connections = max_connections
+        self.max_keepalive_connections = max_keepalive_connections
         self._client: httpx.AsyncClient | None = None
         log.info(
-            "HttpApiClient → %s (timeout=%.1fs, retries=%d)",
-            self.base_url, self.timeout, self.max_retries,
+            "HttpApiClient → %s (timeout=%.1fs, retries=%d, max_connections=%d)",
+            self.base_url, self.timeout, self.max_retries, self.max_connections,
         )
 
     async def _ensure(self) -> httpx.AsyncClient:
         if self._client is None:
             self._client = httpx.AsyncClient(
-                base_url=self.base_url, timeout=self.timeout,
+                base_url=self.base_url,
+                timeout=self.timeout,
+                limits=httpx.Limits(
+                    max_connections=self.max_connections,
+                    max_keepalive_connections=self.max_keepalive_connections,
+                ),
             )
         return self._client
 

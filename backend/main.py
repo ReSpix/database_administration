@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from backend.api import clients, couriers, public, restaurants, private, recommendations
 from backend.courier_locations import redis_client
@@ -151,6 +152,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Food Delivery API", lifespan=lifespan)
+Instrumentator(
+    excluded_handlers=["^/metrics$"],
+    should_instrument_requests_inprogress=True,
+).instrument(app).expose(app, include_in_schema=False)
+
 app.include_router(public.router)
 app.include_router(clients.router)
 app.include_router(restaurants.router)

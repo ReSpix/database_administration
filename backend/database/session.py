@@ -12,7 +12,15 @@ DATABASE_URL = os.getenv(
     "postgresql+asyncpg://postgres:postgres@localhost:5432/database",
 )
 
-engine = create_async_engine(DATABASE_URL, pool_pre_ping=True)
+engine = create_async_engine(
+    DATABASE_URL,
+    pool_size=50,
+    max_overflow=40,
+    pool_timeout=60,
+    pool_recycle=1800,
+    pool_pre_ping=True,
+    echo_pool=False,
+)
 async_session_factory = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,

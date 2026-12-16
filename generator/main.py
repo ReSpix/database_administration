@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import logging.handlers
@@ -18,6 +19,7 @@ from .config import settings
 from .core import Point, SeededRNG
 from .engine import SimulationEngine
 from .entities import Client, Courier, MenuItem, Restaurant
+from .load_test import run_order_ramp
 from .scenarios import ScenarioConfig, create_scenario_entities, get_scenario, list_scenarios
 
 log = logging.getLogger("delivery_sim")
@@ -199,9 +201,10 @@ async def _select_scenario(api: HttpApiClient) -> tuple[ScenarioConfig, list[Cli
         )
         clients, restaurants, couriers = _build_world()
     
-    log.info(f"Scenario: {scenario.name} | Duration: {scenario.duration}s | "
-             f"Order rate: {scenario.order_rate}/s | Couriers: {len(couriers)} | "
-             f"Restaurants: {len(restaurants)} | Clients: {len(clients)}")
+    if scenario.ramp_target_rps is None:
+        log.info(f"Scenario: {scenario.name} | Duration: {scenario.duration}s | "
+                 f"Order rate: {scenario.order_rate}/s | Couriers: {len(couriers)} | "
+                 f"Restaurants: {len(restaurants)} | Clients: {len(clients)}")
     
     return scenario, clients, restaurants, couriers
 
@@ -260,6 +263,31 @@ async def _preflight(api: HttpApiClient) -> bool:
         return False
 
 
+def _is_local_host(host: str, aliases: set[str]) -> bool:
+    normalized = host.strip().strip("[]").lower()
+    if normalized in aliases:
+        return True
+    try:
+        return ipaddress.ip_address(normalized).is_loopback
+    except ValueError:
+        return False
+
+
+def _validate_local_stress_target() -> None:
+    local_api_aliases = {"backend", "localhost", "host.docker.internal"}
+    local_db_aliases = {"postgres", "postgres-test", "localhost", "host.docker.internal"}
+    if not _is_local_host(settings.api_host, local_api_aliases):
+        raise ValueError(
+            "The high-RPS stress scenario is local-only; "
+            f"API_HOST={settings.api_host!r} is not a loopback or local Compose alias"
+        )
+    if not _is_local_host(settings.db_host, local_db_aliases):
+        raise ValueError(
+            "The high-RPS stress scenario is local-only; "
+            f"DB_HOST={settings.db_host!r} is not a loopback or local Compose alias"
+        )
+
+
 async def run_simulation() -> int:
     # Configure logging level
     log_level = logging.DEBUG if settings.sim_quick else logging.INFO
@@ -302,19 +330,73 @@ async def run_simulation() -> int:
     
     log.info(f"Logging to file: {LOG_FILE}")
 
-    api = HttpApiClient()                             # host/port из .env
+    requested_scenario = (
+        get_scenario(os.getenv("SIM_SCENARIO", ""))
+        if not settings.sim_quick else None
+    )
+    ramp_config = (
+        requested_scenario
+        if requested_scenario is not None
+        and requested_scenario.ramp_start_rps is not None
+        and requested_scenario.ramp_target_rps is not None
+        else None
+    )
+    api: HttpApiClient | None = None
     exit_code = 0
     try:
+        if ramp_config is not None:
+            _validate_local_stress_target()
+            max_connections = ramp_config.max_in_flight_requests
+            api = HttpApiClient(
+                max_retries=0,
+                max_connections=max_connections,
+                max_keepalive_connections=max_connections,
+            )
+        else:
+            api = HttpApiClient()                     # host/port из .env
+
         if not await _preflight(api):
             log.error("Backend is not reachable at %s. Aborting.",
                       settings.api_base_url)
             return 2
 
+        scenario, clients, restaurants, couriers = await _select_scenario(api)
+        if scenario.ramp_target_rps is not None:
+            if scenario.ramp_start_rps is None:
+                raise ValueError("ramp_target_rps requires ramp_start_rps")
+            log.info(
+                "Local mixed API ramp: %.0f → %.0f new orders/s over %.0fs, "
+                "hold %.0fs, max active workflows=%d",
+                scenario.ramp_start_rps,
+                scenario.ramp_target_rps,
+                scenario.ramp_duration,
+                scenario.ramp_hold_duration,
+                scenario.max_in_flight_requests,
+            )
+            log.info("Cleaning database before local stress test...")
+            await _clean_database(api)
+            result = await run_order_ramp(
+                api,
+                clients,
+                restaurants,
+                couriers,
+                start_rps=scenario.ramp_start_rps,
+                target_rps=scenario.ramp_target_rps,
+                ramp_seconds=scenario.ramp_duration,
+                hold_seconds=scenario.ramp_hold_duration,
+                request_interval=scenario.request_interval,
+                max_in_flight=scenario.max_in_flight_requests,
+                seed=scenario.seed,
+                step_rps=scenario.ramp_step_rps,
+                step_seconds=scenario.ramp_step_seconds,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+
         # Clean database before simulation
         log.info("Cleaning database before simulation...")
         await _clean_database(api)
 
-        scenario, clients, restaurants, couriers = await _select_scenario(api)
         rng = SeededRNG(seed=scenario.seed)
 
         engine = SimulationEngine(
@@ -341,7 +423,8 @@ async def run_simulation() -> int:
         log.exception("Simulation crashed: %s", e)
         exit_code = 1
     finally:
-        await api.close()
+        if api is not None:
+            await api.close()
 
     return exit_code
 

@@ -15,6 +15,14 @@ class ScenarioConfig:
     duration: float = 10.0
     order_rate: float = 0.5          # заказов в секунду
     courier_tick: float = 1.0        # тик курьера в секундах
+    ramp_start_rps: float | None = None
+    ramp_target_rps: float | None = None
+    ramp_duration: float = 30.0
+    ramp_hold_duration: float = 5.0
+    ramp_step_rps: float | None = None
+    ramp_step_seconds: float = 10.0
+    request_interval: float = 0.01
+    max_in_flight_requests: int = 1000
     seed: int = 42
     
     # Custom entities (if None, will be generated from counts below)
@@ -81,14 +89,25 @@ SCENARIOS = {
     
     "stress_test": ScenarioConfig(
         name="stress_test",
-        description="High load: 20 clients, 5 restaurants, 10 couriers",
-        duration=30.0,
-        order_rate=2.0,
-        courier_tick=0.5,
+        description="Local mixed API workflow: 10 to 100 orders/sec, +5 every 10 sec, then hold for 10 sec",
+        duration=190.0,
+        ramp_start_rps=10.0,
+        ramp_target_rps=100.0,
+        ramp_duration=180.0,
+        ramp_hold_duration=10.0,
+        ramp_step_rps=5.0,
+        ramp_step_seconds=10.0,
+        request_interval=0.01,
+        max_in_flight_requests=1000,
+        courier_tick=0.25,
         num_clients=20,
-        num_restaurants=5,
-        num_couriers=10,
-        area_size=2000.0,
+        num_restaurants=3,
+        num_couriers=15,
+        area_size=150.0,
+        prep_mean_range=(1.0, 3.0),
+        prep_sigma=0.1,
+        speed_mean=50.0,
+        speed_sigma=5.0,
         verbose=False,
     ),
     

@@ -8,8 +8,10 @@ services:
       REDIS_URL: redis://redis:6379/0
       QDRANT_URL: http://qdrant:6333
       FASTEMBED_CACHE_DIR: /app/model_cache
+      HF_HOME: /app/huggingface_cache
     volumes:
       - fastembed_model:/app/model_cache
+      - huggingface_cache:/app/huggingface_cache
     ports:
       - "8000:8000"
     depends_on:
@@ -27,6 +29,39 @@ services:
       timeout: 5s
       retries: 10
 
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+      postgres-exporter:
+        condition: service_started
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
   postgres:
     image: postgres:16
     environment:
@@ -42,6 +77,17 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    environment:
+      DATA_SOURCE_URI: "postgres:5432/database?sslmode=disable"
+      DATA_SOURCE_USER: postgres
+      DATA_SOURCE_PASS: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
 
   db-init:
     build:
@@ -82,21 +128,21 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # sim:
-  #   build:
-  #     context: .
-  #     dockerfile: generator/Dockerfile
-  #   env_file: .env
-  #   volumes:
-  #     - ./logs:/app/logs
-  #   # Uncomment to enable quick mode (10 sec, verbose):
-  #   # environment:
-  #   #   SIM_QUICK: "true"
-  #   depends_on:
-  #     backend:
-  #       condition: service_healthy
-  #     postgres:
-  #       condition: service_healthy
+  sim:
+    build:
+      context: .
+      dockerfile: generator/Dockerfile
+    env_file: .env
+    volumes:
+      - ./logs:/app/logs
+    # Uncomment to enable quick mode (10 sec, verbose):
+    # environment:
+    #   SIM_QUICK: "true"
+    depends_on:
+      backend:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
 
   redis:
     image: redis:7-alpine
@@ -150,3 +196,6 @@ volumes:
   redis_data:
   qdrant_data:
   fastembed_model:
+  huggingface_cache:
+  prometheus_data:
+  grafana_data:
