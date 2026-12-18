@@ -40,9 +40,7 @@ async def init_seed_data() -> None:
 
         # Create order statuses
         statuses = ["new", "accepted", "ready", "assigned", "picked_up", "delivered"]
-        for name in statuses:
-            status = OrderStatus(name=name)
-            session.add(status)
+        session.add_all([OrderStatus(name=name) for name in statuses])
         await session.flush()
 
         # Create brand
@@ -52,75 +50,62 @@ async def init_seed_data() -> None:
 
         # Create dishes
         dishes_data = [
-            (1, "Margherita", "Classic pizza"),
-            (2, "Pepperoni", "Spicy pizza"),
-            (3, "Vegetarian", "Veggie pizza"),
-            (4, "Four Cheese", "Cheese pizza"),
-            (5, "Ribeye Steak", "Premium steak"),
-            (6, "Filet Mignon", "Tender steak"),
-            (7, "Burger", "Beef burger"),
-            (8, "Salmon Roll", "Sushi roll"),
-            (9, "Tuna Sashimi", "Fresh tuna"),
-            (10, "California Roll", "Classic roll"),
-            (11, "Eel Roll", "Unagi roll"),
+            "Margherita", "Pepperoni", "Vegetarian", "Four Cheese",
+            "Ribeye Steak", "Filet Mignon", "Burger", "Salmon Roll",
+            "Tuna Sashimi", "California Roll", "Eel Roll",
         ]
 
-        for dish_id, name, desc in dishes_data:
-            dish = Dish(id=dish_id, brand_id=brand.id, name=name, description=desc)
-            session.add(dish)
-        await session.flush()
-
-        # Create restaurants
-        restaurants_data = [
-            (1, brand.id, "Pizza Place", "123 Main St", Decimal("37.6173"), Decimal("55.7558")),
-            (2, brand.id, "Steak House", "456 Oak Ave", Decimal("37.6200"), Decimal("55.7600")),
-            (3, brand.id, "Sushi Bar", "789 Pine Rd", Decimal("37.6250"), Decimal("55.7650")),
-        ]
-
-        for rest_id, brand_id, name, addr, lon, lat in restaurants_data:
-            rest = Restaurant(
-                id=rest_id,
-                brand_id=brand_id,
-                address=addr,
-                longitude=lon,
-                latitude=lat,
+        session.add_all([
+            Dish(
+                id=dish_id,
+                brand_id=brand.id,
+                name=name,
+                description=f"{name} for stress testing",
             )
-            session.add(rest)
+            for dish_id, name in enumerate(dishes_data, start=1)
+        ])
         await session.flush()
 
-        # Create menu items
-        menu_items_data = [
-            (1, 1, 1, Decimal("12.50")),
-            (2, 1, 2, Decimal("14.00")),
-            (3, 1, 3, Decimal("13.00")),
-            (4, 1, 4, Decimal("15.00")),
-            (5, 2, 5, Decimal("25.00")),
-            (6, 2, 6, Decimal("30.00")),
-            (7, 2, 7, Decimal("18.00")),
-            (8, 3, 8, Decimal("10.00")),
-            (9, 3, 9, Decimal("16.00")),
-            (10, 3, 10, Decimal("12.00")),
-            (11, 3, 11, Decimal("14.00")),
-        ]
+        session.add_all([
+            Restaurant(
+                id=restaurant_id,
+                brand_id=brand.id,
+                address=f"Test restaurant {restaurant_id}",
+                longitude=Decimal("37.6173") + Decimal(restaurant_id) * Decimal("0.0001"),
+                latitude=Decimal("55.7558") + Decimal(restaurant_id) * Decimal("0.0001"),
+            )
+            for restaurant_id in range(1, 101)
+        ])
+        await session.flush()
 
-        for mi_id, rest_id, dish_id, price in menu_items_data:
-            mi = MenuItem(id=mi_id, restaurant_id=rest_id, dish_id=dish_id, price=price)
-            session.add(mi)
+        session.add_all([
+            MenuItem(
+                id=(restaurant_id - 1) * len(dishes_data) + dish_id,
+                restaurant_id=restaurant_id,
+                dish_id=dish_id,
+                price=Decimal(10 + dish_id),
+            )
+            for restaurant_id in range(1, 101)
+            for dish_id in range(1, len(dishes_data) + 1)
+        ])
 
         # Create auth provider
         auth_provider = AuthProvider(name="test")
         session.add(auth_provider)
         await session.flush()
 
-        # Create clients
-        for i in range(1, 21):
-            client = Client(id=i, auth_provider_id=auth_provider.id, external_id=f"client_{i}")
-            session.add(client)
-
-        # Create couriers
-        for i in range(1, 16):
-            courier = Courier(id=i, name=f"Courier {i}")
-            session.add(courier)
+        session.add_all([
+            Client(
+                id=client_id,
+                auth_provider_id=auth_provider.id,
+                external_id=f"client_{client_id}",
+            )
+            for client_id in range(1, 1001)
+        ])
+        session.add_all([
+            Courier(id=courier_id, name=f"Courier {courier_id}")
+            for courier_id in range(1, 501)
+        ])
 
         await session.commit()
         print("Database seed data initialized successfully!")

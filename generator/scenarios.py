@@ -21,8 +21,12 @@ class ScenarioConfig:
     ramp_hold_duration: float = 5.0
     ramp_step_rps: float | None = None
     ramp_step_seconds: float = 10.0
+    burst_target_rps: float | None = None
+    burst_duration: float = 10.0
     request_interval: float = 0.01
     max_in_flight_requests: int = 1000
+    http_max_connections: int = 1000
+    http_ramp: bool = False
     seed: int = 42
     
     # Custom entities (if None, will be generated from counts below)
@@ -34,6 +38,7 @@ class ScenarioConfig:
     num_clients: int = 3
     num_restaurants: int = 2
     num_couriers: int = 1
+    num_menu_items: int = 3
     
     # Area bounds for random placement (meters from origin)
     area_size: float = 1000.0
@@ -89,20 +94,43 @@ SCENARIOS = {
     
     "stress_test": ScenarioConfig(
         name="stress_test",
-        description="Local mixed API workflow: 10 to 100 orders/sec, +5 every 10 sec, then hold for 10 sec",
-        duration=190.0,
+        description="Smooth HTTP ramp: 10 to 100 requests/sec in 10-rps steps, then hold for 10 sec",
+        duration=100.0,
         ramp_start_rps=10.0,
         ramp_target_rps=100.0,
-        ramp_duration=180.0,
+        ramp_duration=90.0,
         ramp_hold_duration=10.0,
-        ramp_step_rps=5.0,
+        ramp_step_rps=10.0,
         ramp_step_seconds=10.0,
         request_interval=0.01,
-        max_in_flight_requests=1000,
+        max_in_flight_requests=0,
+        http_ramp=True,
         courier_tick=0.25,
-        num_clients=20,
-        num_restaurants=3,
-        num_couriers=15,
+        num_clients=1000,
+        num_restaurants=100,
+        num_couriers=500,
+        num_menu_items=11,
+        area_size=150.0,
+        prep_mean_range=(1.0, 3.0),
+        prep_sigma=0.1,
+        speed_mean=50.0,
+        speed_sigma=5.0,
+        verbose=False,
+    ),
+
+    "fast_burst": ScenarioConfig(
+        name="fast_burst",
+        description="Fast 10-second API burst: 5000 real HTTP requests/sec",
+        duration=10.0,
+        burst_target_rps=5000.0,
+        burst_duration=10.0,
+        request_interval=0.001,
+        max_in_flight_requests=0,
+        http_max_connections=10000,
+        num_clients=1000,
+        num_restaurants=100,
+        num_couriers=500,
+        num_menu_items=11,
         area_size=150.0,
         prep_mean_range=(1.0, 3.0),
         prep_sigma=0.1,
@@ -149,8 +177,13 @@ def create_scenario_entities(config: ScenarioConfig, rng) -> tuple[list[Client],
         for i in range(1, config.num_restaurants + 1):
             prep_mean = rng.uniform(*config.prep_mean_range)
             menu_items = [
-                MenuItem(i * 10 + j, i * 10 + j, f"Dish {i}-{j}", 10.0 + j * 2.0)
-                for j in range(1, 4)
+                MenuItem(
+                    (i - 1) * config.num_menu_items + j,
+                    j,
+                    f"Dish {i}-{j}",
+                    10.0 + j * 2.0,
+                )
+                for j in range(1, config.num_menu_items + 1)
             ]
             restaurants.append(Restaurant(
                 i,

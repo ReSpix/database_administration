@@ -5,7 +5,7 @@ import os
 import asyncio
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database.models import (
@@ -22,11 +22,20 @@ from backend.database.models import (
 from backend.database.session import async_session_factory, engine
 
 SCHEMA_ONLY = os.getenv("INIT_DB_SCHEMA_ONLY") == "1"
+FORCE_SEED = os.getenv("INIT_DB_FORCE_SEED") == "1"
 
 async def init_db() -> None:
     # Create all tables
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if FORCE_SEED:
+            await conn.execute(text("""
+                TRUNCATE TABLE
+                    order_assignments, order_items, orders,
+                    clients, couriers, restaurants, menu_items,
+                    dishes, brands, auth_providers, order_statuses
+                RESTART IDENTITY CASCADE;
+            """))
 
     if SCHEMA_ONLY:
         return
@@ -42,10 +51,7 @@ async def init_db() -> None:
 
         # Create order statuses
         statuses = ["new", "accepted", "ready", "assigned", "picked_up", "delivered"]
-        for name in statuses:
-            status = OrderStatus(name=name)
-            session.add(status)
-            await session.flush()
+        session.add_all([OrderStatus(name=name) for name in statuses])
 
         # Create brand
         brand = Brand(name="Test Brand", description="Test brand for simulation")
@@ -67,81 +73,54 @@ async def init_db() -> None:
             ("Eel Roll", "Unagi roll"),
         ]
         
-        dishes = {}
-        for name, desc in dishes_data:
-            dish = Dish(brand_id=brand.id, name=name, description=desc)
-            session.add(dish)
-            await session.flush()
-            await session.refresh(dish)
-            dishes[dish.id] = dish
-
-        # Create restaurants
-        restaurants_data = [
-            (brand.id, "Pizza Place", "123 Main St", Decimal("37.6173"), Decimal("55.7558")),
-            (brand.id, "Steak House", "456 Oak Ave", Decimal("37.6200"), Decimal("55.7600")),
-            (brand.id, "Sushi Bar", "789 Pine Rd", Decimal("37.6250"), Decimal("55.7650")),
+        dishes = [
+            Dish(id=dish_id, brand_id=brand.id, name=name, description=desc)
+            for dish_id, (name, desc) in enumerate(dishes_data, start=1)
         ]
+        session.add_all(dishes)
 
-        restaurants = {}
-        for brand_id, name, addr, lon, lat in restaurants_data:
-            rest = Restaurant(
-                brand_id=brand_id,
-                address=addr,
-                longitude=lon,
-                latitude=lat,
+        # Create a large, reproducible test catalog.
+        restaurants = [
+            Restaurant(
+                id=restaurant_id,
+                brand_id=brand.id,
+                address=f"Test restaurant {restaurant_id}",
+                longitude=Decimal("37.6173") + Decimal(restaurant_id) * Decimal("0.0001"),
+                latitude=Decimal("55.7558") + Decimal(restaurant_id) * Decimal("0.0001"),
             )
-            session.add(rest)
-            await session.flush()
-            await session.refresh(rest)
-            restaurants[rest.id] = rest
-
-        # Create menu items
-        menu_items_data = [
-            # Restaurant 1 (Pizza)
-            (1, 1, Decimal("12.50")),
-            (1, 2, Decimal("14.00")),
-            (1, 3, Decimal("13.00")),
-            (1, 4, Decimal("15.00")),
-            # Restaurant 2 (Steak)
-            (2, 5, Decimal("25.00")),
-            (2, 6, Decimal("30.00")),
-            (2, 7, Decimal("18.00")),
-            # Restaurant 3 (Sushi)
-            (3, 8, Decimal("10.00")),
-            (3, 9, Decimal("16.00")),
-            (3, 10, Decimal("12.00")),
-            (3, 11, Decimal("14.00")),
+            for restaurant_id in range(1, 101)
         ]
+        session.add_all(restaurants)
 
-        for rest_id, dish_id, price in menu_items_data:
-            mi = MenuItem(
-                restaurant_id=rest_id,
+        menu_items = [
+            MenuItem(
+                id=(restaurant_id - 1) * len(dishes) + dish_id,
+                restaurant_id=restaurant_id,
                 dish_id=dish_id,
-                price=price,
+                price=Decimal(10 + dish_id),
             )
-            session.add(mi)
-            await session.flush()
-            await session.refresh(mi)
+            for restaurant_id in range(1, 101)
+            for dish_id in range(1, len(dishes) + 1)
+        ]
+        session.add_all(menu_items)
 
         # Create auth provider
         auth_provider = AuthProvider(name="test")
         session.add(auth_provider)
         await session.flush()
         
-        # Create clients
-        for i in range(1, 21):
-            client = Client(
+        session.add_all([
+            Client(
+                id=client_id,
                 auth_provider_id=auth_provider.id,
-                external_id=f"client_{i}",
+                external_id=f"client_{client_id}",
             )
-            session.add(client)
-            await session.flush()
-
-        # Create couriers
-        for i in range(1, 16):
-            courier = Courier(name=f"Courier {i}")
-            session.add(courier)
-            await session.flush()
+            for client_id in range(1, 1001)
+        ])
+        session.add_all([
+            Courier(id=courier_id, name=f"Courier {courier_id}")
+            for courier_id in range(1, 501)
+        ])
 
         await session.commit()
         print("Database initialized successfully!")

@@ -14,8 +14,8 @@ DATABASE_URL = os.getenv(
 
 engine = create_async_engine(
     DATABASE_URL,
-    pool_size=50,
-    max_overflow=40,
+    pool_size=200,
+    max_overflow=300,
     pool_timeout=60,
     pool_recycle=1800,
     pool_pre_ping=True,

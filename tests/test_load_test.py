@@ -2,10 +2,16 @@ import asyncio
 from contextlib import redirect_stdout
 from io import StringIO
 
-from generator.core import Point
+from generator.core import Point, SeededRNG
 from generator.entities import Client, Courier, MenuItem, Restaurant
-from generator.load_test import linear_ramp_rate, run_order_ramp, stepped_ramp_rate
-from generator.scenarios import get_scenario
+from generator.load_test import (
+    linear_ramp_rate,
+    run_http_burst,
+    run_http_ramp,
+    run_order_ramp,
+    stepped_ramp_rate,
+)
+from generator.scenarios import create_scenario_entities, get_scenario
 
 
 class DelayedApi:
@@ -69,11 +75,10 @@ def test_linear_ramp_rate_reaches_endpoints_and_midpoint():
 
 
 def test_stepped_ramp_increases_by_configured_amount_at_each_interval():
-    assert stepped_ramp_rate(0, 10, 100, 5, 10) == 10
-    assert stepped_ramp_rate(9.99, 10, 100, 5, 10) == 10
-    assert stepped_ramp_rate(10, 10, 100, 5, 10) == 15
-    assert stepped_ramp_rate(170, 10, 100, 5, 10) == 95
-    assert stepped_ramp_rate(180, 10, 100, 5, 10) == 100
+    assert stepped_ramp_rate(0, 10, 100, 10, 10) == 10
+    assert stepped_ramp_rate(9.99, 10, 100, 10, 10) == 10
+    assert stepped_ramp_rate(10, 10, 100, 10, 10) == 20
+    assert stepped_ramp_rate(90, 10, 100, 10, 10) == 100
 
 
 def test_stress_scenario_reaches_peak_on_configured_schedule():
@@ -83,10 +88,107 @@ def test_stress_scenario_reaches_peak_on_configured_schedule():
     assert (
         scenario.ramp_start_rps,
         scenario.ramp_target_rps,
-        scenario.ramp_step_rps,
-    ) == (10, 100, 5)
+        scenario.ramp_duration,
+        scenario.ramp_hold_duration,
+    ) == (10, 100, 90, 10)
+    assert scenario.ramp_step_rps == 10
     assert scenario.ramp_step_seconds == 10
-    assert scenario.ramp_duration == 18 * scenario.ramp_step_seconds
+    assert scenario.http_ramp is True
+    assert scenario.duration == 100
+    assert scenario.max_in_flight_requests == 0
+    assert scenario.num_clients == 1000
+    assert scenario.num_restaurants == 100
+    assert scenario.num_couriers == 500
+    assert scenario.num_menu_items == 11
+
+
+def test_fast_burst_has_large_entity_catalog():
+    scenario = get_scenario("fast_burst")
+
+    assert scenario is not None
+    assert scenario.burst_target_rps == 5000
+    assert scenario.burst_duration == 10
+    assert scenario.max_in_flight_requests == 0
+    clients, restaurants, couriers = create_scenario_entities(
+        scenario,
+        SeededRNG(42),
+    )
+    assert len(clients) == 1000
+    assert len(restaurants) == 100
+    assert len(couriers) == 500
+    assert all(len(restaurant.menu_items) == 11 for restaurant in restaurants)
+
+
+async def test_http_burst_sends_mixed_real_requests():
+    api = DelayedApi(delay=0.001)
+    clients = [Client(1, Point(10, 10))]
+    restaurants = [
+        Restaurant(
+            id=1,
+            position=Point(0, 0),
+            cuisine="test",
+            prep_mean=1,
+            prep_sigma=0.1,
+            capacity=1,
+            menu_items=[MenuItem(1, 1, "Test dish", 1.0)],
+        )
+    ]
+    couriers = [Courier(1, Point(0, 0), speed_mean=5, speed_sigma=0.5)]
+
+    result = await run_http_burst(
+        api,
+        clients,
+        restaurants,
+        couriers,
+        target_rps=1000,
+        duration=0.1,
+        request_interval=0.001,
+        max_in_flight=0,
+        seed=42,
+    )
+
+    assert result["scheduled_requests"] >= 90
+    assert result["dispatched_requests"] >= 90
+    assert result["total_http_requests"] == len(api.calls)
+    assert result["dropped_in_flight_limit"] == 0
+    assert len(result["endpoint_requests"]) >= 5
+
+
+async def test_http_ramp_uses_exact_10_rps_steps():
+    api = DelayedApi(delay=0.001)
+    clients = [Client(1, Point(10, 10))]
+    restaurants = [
+        Restaurant(
+            id=1,
+            position=Point(0, 0),
+            cuisine="test",
+            prep_mean=1,
+            prep_sigma=0.1,
+            capacity=1,
+            menu_items=[MenuItem(1, 1, "Test dish", 1.0)],
+        )
+    ]
+    couriers = [Courier(1, Point(0, 0), speed_mean=5, speed_sigma=0.5)]
+
+    result = await run_http_ramp(
+        api,
+        clients,
+        restaurants,
+        couriers,
+        start_rps=10,
+        target_rps=20,
+        ramp_seconds=0.01,
+        hold_seconds=0.02,
+        request_interval=0.001,
+        max_in_flight=0,
+        seed=42,
+        step_rps=10,
+        step_seconds=0.01,
+    )
+
+    assert result["target_rps_timeline"] == [10, 20, 20]
+    assert result["load_window_seconds"] == 0.03
+    assert result["drain_seconds"] <= 5
 
 
 async def test_order_ramp_exercises_full_order_lifecycle():

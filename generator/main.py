@@ -19,7 +19,7 @@ from .config import settings
 from .core import Point, SeededRNG
 from .engine import SimulationEngine
 from .entities import Client, Courier, MenuItem, Restaurant
-from .load_test import run_order_ramp
+from .load_test import run_http_burst, run_http_ramp, run_order_ramp
 from .scenarios import ScenarioConfig, create_scenario_entities, get_scenario, list_scenarios
 
 log = logging.getLogger("delivery_sim")
@@ -172,15 +172,22 @@ async def _select_scenario(api: HttpApiClient) -> tuple[ScenarioConfig, list[Cli
         )
     elif scenario_name and (scenario := get_scenario(scenario_name)):
         log.info(f"Using scenario: {scenario.name} - {scenario.description}")
-        # Load entities from backend to match database
-        clients, restaurants, couriers = await _load_entities_from_backend(
-            api,
-            prep_mean_range=scenario.prep_mean_range,
-            prep_sigma=scenario.prep_sigma,
-            speed_mean=scenario.speed_mean,
-            speed_sigma=scenario.speed_sigma,
-            area_size=scenario.area_size,
-        )
+        if (
+            scenario.ramp_target_rps is not None
+            or scenario.burst_target_rps is not None
+        ):
+            rng = SeededRNG(scenario.seed)
+            clients, restaurants, couriers = create_scenario_entities(scenario, rng)
+        else:
+            # Load entities from backend to match database
+            clients, restaurants, couriers = await _load_entities_from_backend(
+                api,
+                prep_mean_range=scenario.prep_mean_range,
+                prep_sigma=scenario.prep_sigma,
+                speed_mean=scenario.speed_mean,
+                speed_sigma=scenario.speed_sigma,
+                area_size=scenario.area_size,
+            )
         # Override counts from scenario
         if scenario.num_couriers > 0:
             couriers = couriers[:scenario.num_couriers]
@@ -201,7 +208,7 @@ async def _select_scenario(api: HttpApiClient) -> tuple[ScenarioConfig, list[Cli
         )
         clients, restaurants, couriers = _build_world()
     
-    if scenario.ramp_target_rps is None:
+    if scenario.ramp_target_rps is None and scenario.burst_target_rps is None:
         log.info(f"Scenario: {scenario.name} | Duration: {scenario.duration}s | "
                  f"Order rate: {scenario.order_rate}/s | Couriers: {len(couriers)} | "
                  f"Restaurants: {len(restaurants)} | Clients: {len(clients)}")
@@ -334,19 +341,21 @@ async def run_simulation() -> int:
         get_scenario(os.getenv("SIM_SCENARIO", ""))
         if not settings.sim_quick else None
     )
-    ramp_config = (
+    stress_config = (
         requested_scenario
         if requested_scenario is not None
-        and requested_scenario.ramp_start_rps is not None
-        and requested_scenario.ramp_target_rps is not None
+        and (
+            requested_scenario.ramp_target_rps is not None
+            or requested_scenario.burst_target_rps is not None
+        )
         else None
     )
     api: HttpApiClient | None = None
     exit_code = 0
     try:
-        if ramp_config is not None:
+        if stress_config is not None:
             _validate_local_stress_target()
-            max_connections = ramp_config.max_in_flight_requests
+            max_connections = stress_config.http_max_connections
             api = HttpApiClient(
                 max_retries=0,
                 max_connections=max_connections,
@@ -361,12 +370,36 @@ async def run_simulation() -> int:
             return 2
 
         scenario, clients, restaurants, couriers = await _select_scenario(api)
+        if scenario.burst_target_rps is not None:
+            log.info(
+                "Fast HTTP burst: %.0f requests/s for %.0fs, "
+                "max connections=%d",
+                scenario.burst_target_rps,
+                scenario.burst_duration,
+                scenario.http_max_connections,
+            )
+            log.info("Cleaning database before fast HTTP burst...")
+            await _clean_database(api)
+            result = await run_http_burst(
+                api,
+                clients,
+                restaurants,
+                couriers,
+                target_rps=scenario.burst_target_rps,
+                duration=scenario.burst_duration,
+                request_interval=scenario.request_interval,
+                max_in_flight=scenario.max_in_flight_requests,
+                seed=scenario.seed,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+
         if scenario.ramp_target_rps is not None:
             if scenario.ramp_start_rps is None:
                 raise ValueError("ramp_target_rps requires ramp_start_rps")
             log.info(
-                "Local mixed API ramp: %.0f → %.0f new orders/s over %.0fs, "
-                "hold %.0fs, max active workflows=%d",
+                "Local HTTP ramp: %.0f → %.0f requests/s over %.0fs, "
+                "hold %.0fs, max active requests=%d",
                 scenario.ramp_start_rps,
                 scenario.ramp_target_rps,
                 scenario.ramp_duration,
@@ -375,21 +408,38 @@ async def run_simulation() -> int:
             )
             log.info("Cleaning database before local stress test...")
             await _clean_database(api)
-            result = await run_order_ramp(
-                api,
-                clients,
-                restaurants,
-                couriers,
-                start_rps=scenario.ramp_start_rps,
-                target_rps=scenario.ramp_target_rps,
-                ramp_seconds=scenario.ramp_duration,
-                hold_seconds=scenario.ramp_hold_duration,
-                request_interval=scenario.request_interval,
-                max_in_flight=scenario.max_in_flight_requests,
-                seed=scenario.seed,
-                step_rps=scenario.ramp_step_rps,
-                step_seconds=scenario.ramp_step_seconds,
-            )
+            if scenario.http_ramp:
+                result = await run_http_ramp(
+                    api,
+                    clients,
+                    restaurants,
+                    couriers,
+                    start_rps=scenario.ramp_start_rps,
+                    target_rps=scenario.ramp_target_rps,
+                    ramp_seconds=scenario.ramp_duration,
+                    hold_seconds=scenario.ramp_hold_duration,
+                    request_interval=scenario.request_interval,
+                    max_in_flight=scenario.max_in_flight_requests,
+                    seed=scenario.seed,
+                    step_rps=scenario.ramp_step_rps,
+                    step_seconds=scenario.ramp_step_seconds,
+                )
+            else:
+                result = await run_order_ramp(
+                    api,
+                    clients,
+                    restaurants,
+                    couriers,
+                    start_rps=scenario.ramp_start_rps,
+                    target_rps=scenario.ramp_target_rps,
+                    ramp_seconds=scenario.ramp_duration,
+                    hold_seconds=scenario.ramp_hold_duration,
+                    request_interval=scenario.request_interval,
+                    max_in_flight=scenario.max_in_flight_requests,
+                    seed=scenario.seed,
+                    step_rps=scenario.ramp_step_rps,
+                    step_seconds=scenario.ramp_step_seconds,
+                )
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
 
