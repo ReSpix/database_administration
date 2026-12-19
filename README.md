@@ -16,7 +16,7 @@ docker compose up -d postgres redis
 
 ```powershell
 uv run python -m backend.init_db
-uv run uvicorn backend.main:app --reload
+uv run python -m backend.run
 ```
 
 Или запустить API вместе с PostgreSQL и Redis в Docker:
@@ -32,7 +32,9 @@ docker compose up --build backend prometheus grafana
 ```
 
 Метрики HTTP-запросов FastAPI собираются готовой инструментализацией
-`prometheus-fastapi-instrumentator` и доступны на `http://localhost:8000/metrics`.
+`prometheus-fastapi-instrumentator` и доступны на `http://localhost:8001/metrics`.
+В Docker API и metrics-server работают отдельными процессами в одном контейнере
+и обмениваются данными через `PROMETHEUS_MULTIPROC_DIR`.
 Prometheus доступен на `http://localhost:9090`, Grafana — на
 `http://localhost:3000` (по умолчанию `admin` / `admin`). В Grafana источник
 Prometheus и дашборд API настраиваются автоматически. Для изменения пароля

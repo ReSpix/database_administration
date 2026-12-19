@@ -8,10 +8,13 @@ services:
       REDIS_URL: redis://redis:6379/0
       QDRANT_URL: http://qdrant:6333
       FLAVORGRAPH_CACHE_DIR: /app/model_cache
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus_multiproc
+      MAIN_PID_FILE: /tmp/prometheus_multiproc/main.pid
     volumes:
       - flavorgraph_model:/app/model_cache
     ports:
       - "127.0.0.1:${STRESS_BACKEND_PORT:-8000}:8000"
+      - "127.0.0.1:${STRESS_METRICS_PORT:-8001}:8001"
     depends_on:
       postgres:
         condition: service_healthy

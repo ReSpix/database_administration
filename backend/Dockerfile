@@ -9,6 +9,6 @@ RUN pip install --no-cache-dir .
 
 COPY backend ./backend
 
-EXPOSE 8000
+EXPOSE 8000 8001
 
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "backend.run"]

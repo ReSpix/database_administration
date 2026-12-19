@@ -19,6 +19,7 @@ from backend.database.models import (
 )
 from backend.database.session import get_db_session
 from backend.main import app
+from backend.metrics import app as metrics_app
 
 pytestmark = pytest.mark.contract
 
@@ -81,10 +82,19 @@ async def test_metrics_endpoint_exposes_http_metrics(contract_client):
     client, _ = contract_client
     await client.get("/health")
 
-    response = await client.get("/metrics")
+    async with AsyncClient(
+        transport=ASGITransport(app=metrics_app), base_url="http://test",
+    ) as metrics_client:
+        response = await metrics_client.get("/metrics")
 
     assert response.status_code == 200
     assert "http_requests_total" in response.text
+    assert "http_requests_received_total" in response.text
+    received_line = next(
+        line for line in response.text.splitlines()
+        if line.startswith("http_requests_received_total ")
+    )
+    assert float(received_line.rsplit(" ", 1)[1]) >= 1
     assert 'handler="/health"' in response.text
     assert 'handler="/metrics"' not in response.text
 

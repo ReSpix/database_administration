@@ -1,9 +1,11 @@
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from prometheus_client import Counter
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from backend.api import clients, couriers, public, restaurants, private, recommendations
@@ -14,6 +16,11 @@ from backend.recommendations.qdrant import init_qdrant
 from backend.recommendations.flavorgraph import get_encoder
 
 logger = logging.getLogger(__name__)
+
+http_requests_received = Counter(
+    "http_requests_received_total",
+    "Total number of HTTP requests received by the application",
+)
 
 
 async def init_seed_data() -> None:
@@ -136,10 +143,21 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Food Delivery API", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def count_received_requests(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    http_requests_received.inc()
+    return await call_next(request)
+
+
 Instrumentator(
     excluded_handlers=["^/metrics$"],
     should_instrument_requests_inprogress=True,
-).instrument(app).expose(app, include_in_schema=False)
+).instrument(app)
 
 app.include_router(public.router)
 app.include_router(clients.router)

@@ -1,6 +1,6 @@
 global:
   scrape_interval: 2s
-  scrape_timeout: 1s
+  scrape_timeout: 1800ms
   evaluation_interval: 2s
 
 scrape_configs:
@@ -8,7 +8,7 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets:
-          - backend:8000
+          - backend:8001
 
   - job_name: postgres
     static_configs:
