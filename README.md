@@ -77,12 +77,35 @@ docker compose up --build --force-recreate sim
 запланированный и фактический RPS, счётчики endpoint-ов, ошибки, задержки и
 количество отменённых задач drain.
 
-Запускайте только на локальной тестовой базе: перед прогоном генератор очищает
-таблицы заказов. Для Docker Compose задайте в `.env` `SIM_SCENARIO=stress_test`
-и `SIM_QUICK=false`, затем выполните:
+### Запуск стресс-теста FlavorGraph
 
-```powershell
-docker compose up --build --force-recreate sim
+Из каталога этой ветки запустите отдельный локальный стенд. Имя Compose-проекта
+выделяет ему собственные тома. Генератор очищает заказы перед прогоном.
+
+```bash
+docker compose -p flavorgraph-stress up -d --build --wait backend prometheus grafana
+docker compose -p flavorgraph-stress run --build --rm -e SIM_SCENARIO=stress_test -e SIM_QUICK=false -e SIM_LOG_CONSOLE=true sim
+```
+
+Генератор показывает текущую ступень нагрузки, число запросов и ошибки.
+Grafana доступна по адресу http://localhost:3000, Prometheus — http://localhost:9090.
+Если порты заняты, перед запуском укажите другие, например
+`export STRESS_POSTGRES_PORT=15432 STRESS_GRAFANA_PORT=13000`.
+Внутренние порты контейнеров при этом сохраняются.
+В итоговом JSON смотрите `GET /recommendations/{id}` в секциях запросов, ошибок
+и задержек, а также `recommendations_with_neighbors`. В Prometheus счётчик
+`flavorgraph_profile_refresh_total` показывает успешные индексации, пустые
+профили и ошибки фонового обновления. После первых заказов
+генератор выбирает запросы рекомендаций среди заказавших клиентов.
+
+Для сравнимого повторного прогона на выделенном стенде очистите индекс после
+завершения предыдущего теста. Это удалит только точки FlavorGraph из локального
+Qdrant этого Compose-проекта.
+
+```bash
+docker compose -p flavorgraph-stress exec backend curl -fsS -X POST \
+  'http://qdrant:6333/collections/user_profiles_flavorgraph_binary/points/delete?wait=true' \
+  -H 'Content-Type: application/json' -d '{"filter":{"must":[]}}'
 ```
 
 Для защиты от случайной нагрузки на удалённые системы этот профиль принимает
@@ -101,10 +124,25 @@ Redis доступен по умолчанию по адресу `redis://localh
 `save_courier_location`, а `find_nearby_couriers` возвращает ID ближайших курьеров
 в заданном радиусе в километрах (по умолчанию не более 10).
 
-FastEmbed использует `FASTEMBED_CACHE_PATH`. В Compose этот путь установлен в
-`/app/model_cache`, а каталог сохраняется в named volume `fastembed_model`.
-Переменная `HF_HOME` и отдельный Hugging Face volume здесь не нужны: FastEmbed
-сам передаёт путь кэша в `huggingface_hub.snapshot_download`.
+При первом старте API загружает опубликованные веса FlavorGraph2Vec и
+проверяет их контрольные суммы. `FLAVORGRAPH_CACHE_DIR` указывает на постоянный
+том в Compose. Знак каждой из 300 координат преобразуется в число `0` для отрицательной
+координаты и `1` для нуля или положительной координаты. Пустая история
+без известных ингредиентов пропускается. Qdrant хранит координаты как
+`uint8` в отдельной коллекции `user_profiles_flavorgraph_binary`.
+Расстояние Manhattan для таких координат равно числу несовпадающих битов.
+Поле `score` в API показывает долю совпадающих координат от 0 до 1.
+
+Если в базе уже есть заказы, переиндексируйте их из PostgreSQL после
+запуска обновлённого бэкенда и перед сравнением рекомендаций:
+
+```bash
+docker compose -p flavorgraph-stress exec backend python -m backend.recommendations.profile_update
+```
+
+Команда повторно использует идентификаторы пользователей при записи.
+Для свежей тестовой базы векторы появляются по мере создания заказов. В тестовом меню каждый ресторан имеет 11 блюд,
+их составы возвращаются в поле `ingredients` каталога и меню.
 
 ## API
 

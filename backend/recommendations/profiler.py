@@ -88,6 +88,19 @@ async def get_taste_text(session: AsyncSession, user_id: int) -> str | None:
         elif normalized_type in DISH_TYPE_TAG_TYPES:
             dish_types.append((tag_name, total_amount))
 
+    recent_rows = await get_recent_dishes(session, user_id)
+
+    return text_template(
+        {
+            "user_id": user_id,
+            "kitchens": kitchens,
+            "dish_types": dish_types,
+            "last_orders": recent_rows,
+        }
+    )
+
+
+async def get_recent_dishes(session: AsyncSession, user_id: int) -> list[tuple[str, int]]:
     recent_orders_query = (
         select(Dish.name, OrderItem.amount)
         .select_from(OrderItem)
@@ -99,12 +112,4 @@ async def get_taste_text(session: AsyncSession, user_id: int) -> str | None:
         .limit(RECENT_ORDER_ITEMS_LIMIT)
     )
     recent_orders = (await session.execute(recent_orders_query)).all()
-
-    return text_template(
-        {
-            "user_id": user_id,
-            "kitchens": kitchens,
-            "dish_types": dish_types,
-            "last_orders": [(name, item_amount) for name, item_amount in recent_orders],
-        }
-    )
+    return [(name, amount) for name, amount in recent_orders]

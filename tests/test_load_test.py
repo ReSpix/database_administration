@@ -148,7 +148,7 @@ async def test_http_burst_sends_mixed_real_requests():
     )
 
     assert result["scheduled_requests"] >= 90
-    assert result["dispatched_requests"] >= 90
+    assert result["dispatched_requests"] + result["dropped_generator_lag"] == result["scheduled_requests"]
     assert result["total_http_requests"] == len(api.calls)
     assert result["dropped_in_flight_limit"] == 0
     assert len(result["endpoint_requests"]) >= 5

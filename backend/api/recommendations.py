@@ -1,13 +1,15 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.database.models import Dish, MenuItem, Order, OrderItem
+from backend.database.models import Client, Dish, MenuItem, Order, OrderItem
 from backend.database.session import get_db_session
-from backend.recommendations.embeddings import text_to_vector
-from backend.recommendations.profiler import get_taste_text
-from backend.recommendations.qdrant import SearchQuery, search_similar
+from backend.recommendations.flavorgraph import orders_to_binary_vector
+from backend.recommendations.profiler import get_recent_dishes
+from backend.recommendations.qdrant import VECTOR_SIZE, SearchQuery, search_similar
 
 router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
@@ -34,22 +36,20 @@ class RecommendationResponse(BaseModel):
 
 
 async def _find_similar_users(
-    user_id: int, profile_text: str, limit: int
+    user_id: int, orders: list[tuple[str, int]], limit: int
 ) -> list[SimilarUser]:
-    vector = text_to_vector(profile_text).tolist()
-    hits = search_similar(SearchQuery(vector=vector, limit=limit + 1))
-    # +1 чтобы был шанс отфильтровать самого себя, если он сохранён в Qdrant
-    result = [
-        SimilarUser(user_id=hit.id, score=float(hit.score or 0.0))
+    vector = orders_to_binary_vector(orders)
+    if vector is None:
+        return []
+    hits = await asyncio.to_thread(
+        search_similar, SearchQuery(vector=vector.tolist(), limit=limit + 1)
+    )
+    return [
+        SimilarUser(user_id=hit.id, score=1.0 - float(hit.score or 0.0) / VECTOR_SIZE)
         for hit in hits
         if hit.id != user_id
     ][:limit]
-    for i in result:
-        print(i)
-    return result
 
-
-from sqlalchemy import exists, func, select
 
 
 async def _recommend_dishes(
@@ -109,11 +109,11 @@ async def get_recommendations(
     dishes_limit: int = Query(DEFAULT_DISHES_LIMIT, ge=1, le=MAX_LIMIT),
     session: AsyncSession = Depends(get_db_session),
 ) -> RecommendationResponse:
-    profile_text = await get_taste_text(session, user_id)
-    if profile_text is None:
+    if await session.get(Client, user_id) is None:
         raise HTTPException(status_code=404, detail="User not found")
 
-    similar = await _find_similar_users(user_id, profile_text, similar_limit)
+    orders = await get_recent_dishes(session, user_id)
+    similar = await _find_similar_users(user_id, orders, similar_limit)
     dishes = await _recommend_dishes(
         session, user_id, [s.user_id for s in similar], dishes_limit
     )

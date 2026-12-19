@@ -44,6 +44,7 @@ class _RunStats:
     scheduled: int = 0
     dispatched: int = 0
     orders_created: int = 0
+    recommendations_with_neighbors: int = 0
     succeeded: int = 0
     failed: int = 0
     dropped_in_flight: int = 0
@@ -109,8 +110,9 @@ _BURST_KINDS = (
     "available",
     "location",
     "create_order",
+    "recommendations",
 )
-_BURST_WEIGHTS = (5, 10, 10, 10, 10, 5, 5, 10, 5, 5, 10, 15)
+_BURST_WEIGHTS = (5, 10, 10, 10, 10, 5, 5, 10, 5, 5, 10, 15, 15)
 
 
 async def run_http_ramp(
@@ -172,6 +174,8 @@ async def run_http_ramp(
     if step_rps is not None:
         print(f"Stress test starts at {start_rps:.0f} RPS", flush=True)
 
+    clients_with_orders: dict[int, None] = {}
+
     async def send_request() -> None:
         request_started = time.perf_counter()
         kind = rng.weighted_choice(_BURST_KINDS, _BURST_WEIGHTS)
@@ -214,12 +218,18 @@ async def run_http_ramp(
                     f"/couriers/{couriers[courier_index].id}/location",
                     {"longitude": lon, "latitude": lat},
                 )
+            elif kind == "recommendations":
+                candidates = tuple(clients_with_orders)
+                user_id = candidates[int(rng.random() * len(candidates))] if candidates else clients[client_index].id
+                response = await tracked_api.get(f"/recommendations/{user_id}")
+                stats.recommendations_with_neighbors += bool(response.get("similar_users"))
             elif kind == "create_order":
                 await client_emulators[client_index].create_order(
                     restaurants[restaurant_index],
                     clients[client_index].home,
                 )
                 stats.orders_created += 1
+                clients_with_orders[clients[client_index].id] = None
             stats.succeeded += 1
         except httpx.HTTPStatusError as exc:
             stats.failed += 1
@@ -277,7 +287,6 @@ async def run_http_ramp(
             missed = int(current_rps * request_interval * missed_ticks)
             stats.scheduled += missed
             stats.dropped_generator_lag += missed
-            due += missed
             next_tick = now
 
         for _ in range(due):
@@ -350,6 +359,7 @@ async def run_http_ramp(
         "successful_requests": stats.succeeded,
         "failed_requests": stats.failed,
         "orders_created": stats.orders_created,
+        "recommendations_with_neighbors": stats.recommendations_with_neighbors,
         "dropped_in_flight_limit": stats.dropped_in_flight,
         "dropped_generator_lag": stats.dropped_generator_lag,
         "cancelled_during_drain": stats.cancelled_during_drain,

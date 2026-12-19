@@ -11,6 +11,7 @@ from backend.courier_locations import redis_client
 from backend.database.session import engine, async_session_factory
 from backend.database.models import Base
 from backend.recommendations.qdrant import init_qdrant
+from backend.recommendations.flavorgraph import get_encoder
 
 logger = logging.getLogger(__name__)
 
@@ -120,12 +121,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Initialize seed data
     await init_seed_data()
 
-    try:
-        await asyncio.to_thread(init_qdrant)
-        logger.info("Qdrant collection ensured")
-    except Exception:
-        logger.exception("Failed to init Qdrant collection")
-    
+    await asyncio.to_thread(get_encoder)
+    await asyncio.to_thread(init_qdrant)
+    logger.info("FlavorGraph weights and Qdrant collection ready")
+
     try:
         yield
     finally:

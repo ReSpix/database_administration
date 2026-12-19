@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.recommendations.dish_ingredients import ingredients_for_menu
 from backend.api.schemas import OrderCreate
 from backend.api.statuses import NEW, get_status_id
 from backend.database.models import (
@@ -79,6 +80,7 @@ async def list_dishes(
             "id": dish.id,
             "brand_id": dish.brand_id,
             "name": dish.name,
+            "ingredients": ingredients_for_menu(dish.name),
             "description": dish.description,
             "restaurant_id": menu_item.restaurant_id,
             "menu_item_id": menu_item.id,

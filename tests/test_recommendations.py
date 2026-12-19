@@ -25,8 +25,7 @@ from tests.conftest import (
     create_order,
 )
 from backend.database.models import Client, Dish
-from backend.recommendations.embeddings import text_to_vector
-from backend.recommendations.profiler import text_template
+from backend.recommendations.flavorgraph import orders_to_vector
 from backend.recommendations.qdrant import VectorItem
 
 
@@ -56,7 +55,7 @@ def real_qdrant_collection(monkeypatch):
     import os
 
     from qdrant_client import QdrantClient
-    from qdrant_client.models import Distance, VectorParams
+    from qdrant_client.models import Datatype, Distance, VectorParams
 
     from backend.recommendations import qdrant
 
@@ -66,7 +65,8 @@ def real_qdrant_collection(monkeypatch):
         collection_name=collection_name,
         vectors_config=VectorParams(
             size=qdrant.VECTOR_SIZE,
-            distance=Distance.COSINE,
+            distance=Distance.MANHATTAN,
+            datatype=Datatype.UINT8,
         ),
     )
     monkeypatch.setattr(qdrant, "client", client)
@@ -87,7 +87,7 @@ def real_qdrant_collection(monkeypatch):
 
 @pytest.mark.integration
 async def test_recommendations_user_not_found(integration_client):
-    """get_taste_text → None → 404. Мокать ничего не нужно: до эмбеддингов
+    """Неизвестный пользователь → 404. Мокать ничего не нужно: до эмбеддингов
     и Qdrant управление не доходит."""
     r = await integration_client.get("/recommendations/999999")
     assert r.status_code == 404
@@ -103,8 +103,8 @@ async def test_recommendations_user_not_found(integration_client):
 async def test_recommendations_no_similar_users(integration_client, client_user):
     with (
         patch(
-            "backend.api.recommendations.text_to_vector",
-            return_value=np.zeros(4),
+            "backend.api.recommendations.orders_to_binary_vector",
+            return_value=np.ones(300, dtype=np.uint8),
         ),
         patch(
             "backend.api.recommendations.search_similar",
@@ -138,8 +138,8 @@ async def test_recommendations_excludes_self_from_similar_users(
     ]
     with (
         patch(
-            "backend.api.recommendations.text_to_vector",
-            return_value=np.zeros(4),
+            "backend.api.recommendations.orders_to_binary_vector",
+            return_value=np.ones(300, dtype=np.uint8),
         ),
         patch(
             "backend.api.recommendations.search_similar",
@@ -191,8 +191,8 @@ async def test_recommendations_exclude_own_dishes(
 
     with (
         patch(
-            "backend.api.recommendations.text_to_vector",
-            return_value=np.zeros(4),
+            "backend.api.recommendations.orders_to_binary_vector",
+            return_value=np.ones(300, dtype=np.uint8),
         ),
         patch(
             "backend.api.recommendations.search_similar",
@@ -242,8 +242,8 @@ async def test_recommendations_respects_dishes_limit(
 
     with (
         patch(
-            "backend.api.recommendations.text_to_vector",
-            return_value=np.zeros(4),
+            "backend.api.recommendations.orders_to_binary_vector",
+            return_value=np.ones(300, dtype=np.uint8),
         ),
         patch(
             "backend.api.recommendations.search_similar",
@@ -333,11 +333,15 @@ async def test_recommendations_for_pizza_only_user_include_burgers(
 
     qdrant_client, collection_name = real_qdrant_collection
     assert qdrant_client.count(collection_name).count == len(users)
+    stored = qdrant_client.retrieve(collection_name, ids=[users[10].id], with_vectors=True)
+    assert len(stored[0].vector) == 300
+    assert set(stored[0].vector) == {0, 1}
 
     response = await integration_client.get(f"/recommendations/{users[10].id}")
 
     assert response.status_code == 200, response.text
     body = response.json()
+    assert all(0 <= user["score"] <= 1 for user in body["similar_users"])
     recommended_dishes = {dish["name"]: dish["score"] for dish in body["dishes"]}
     assert recommended_dishes == {"Бургер": 5}
 
@@ -365,7 +369,7 @@ def test_pizza_embedding_is_closer_to_burger_pizza_than_sushi_rolls():
         },
     ]
     burger_pizza, pizza, sushi_rolls = (
-        text_to_vector(text_template(profile)) for profile in profiles
+        orders_to_vector(profile["last_orders"]) for profile in profiles
     )
 
     def cosine_distance(first: np.ndarray, second: np.ndarray) -> float:

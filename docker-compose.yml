@@ -7,11 +7,11 @@ services:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/database
       REDIS_URL: redis://redis:6379/0
       QDRANT_URL: http://qdrant:6333
-      FASTEMBED_CACHE_PATH: /app/model_cache
+      FLAVORGRAPH_CACHE_DIR: /app/model_cache
     volumes:
-      - fastembed_model:/app/model_cache
+      - flavorgraph_model:/app/model_cache
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${STRESS_BACKEND_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -37,7 +37,7 @@ services:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     ports:
-      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:${STRESS_PROMETHEUS_PORT:-9090}:9090"
     depends_on:
       backend:
         condition: service_healthy
@@ -55,7 +55,7 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${STRESS_GRAFANA_PORT:-3000}:3000"
     depends_on:
       - prometheus
     restart: unless-stopped
@@ -68,7 +68,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${STRESS_POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -133,6 +133,11 @@ services:
       context: .
       dockerfile: generator/Dockerfile
     env_file: .env
+    environment:
+      API_HOST: backend
+      API_PORT: "8000"
+      DB_HOST: postgres
+      DB_PORT: "5432"
     volumes:
       - ./logs:/app/logs
     # Uncomment to enable quick mode (10 sec, verbose):
@@ -148,7 +153,7 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${STRESS_REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -177,8 +182,8 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "127.0.0.1:${STRESS_QDRANT_PORT:-6333}:6333"
+      - "127.0.0.1:${STRESS_QDRANT_GRPC_PORT:-6334}:6334"
     volumes:
       - qdrant_data:/qdrant/data
     healthcheck:
@@ -195,6 +200,6 @@ volumes:
   minio_data:
   redis_data:
   qdrant_data:
-  fastembed_model:
+  flavorgraph_model:
   prometheus_data:
   grafana_data:

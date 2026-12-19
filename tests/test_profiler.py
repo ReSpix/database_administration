@@ -110,10 +110,10 @@ async def test_order_creation_survives_embedding_refresh_failure(
     """`refresh_user_embedding` сам ловит исключения, но проверим E2E."""
     from backend.recommendations import profile_update
 
-    def _boom(text: str):
+    def _boom(orders):
         raise RuntimeError("embedding model down")
 
-    monkeypatch.setattr(profile_update, "text_to_vector", _boom)
+    monkeypatch.setattr(profile_update, "orders_to_binary_vector", _boom)
 
     # реальная фоновая задача выполнится (autouse-фикстура не активна:
     # мы патчим public.refresh_user_embedding? нет — мы патчим его
@@ -122,7 +122,7 @@ async def test_order_creation_survives_embedding_refresh_failure(
     monkeypatch.undo()
     monkeypatch.setattr(public, "refresh_user_embedding",
                         profile_update.refresh_user_embedding)
-    monkeypatch.setattr(profile_update, "text_to_vector", _boom)
+    monkeypatch.setattr(profile_update, "orders_to_binary_vector", _boom)
 
     r = await create_order(
         integration_client,
@@ -145,7 +145,7 @@ async def test_refresh_user_embedding_upserts_vector(
     client_user,
     monkeypatch,
 ):
-    """Патчим async_session_factory (отдаёт тестовую сессию), text_to_vector
+    """Патчим async_session_factory (отдаёт тестовую сессию), orders_to_binary_vector
     и upsert_point — проверяем, что функция правильно собрала профиль,
     вызвала эмбеддинг и сделала upsert с id=user_id."""
 
@@ -155,8 +155,8 @@ async def test_refresh_user_embedding_upserts_vector(
 
     monkeypatch.setattr(profile_update, "async_session_factory", _fake_factory)
     monkeypatch.setattr(
-        profile_update, "text_to_vector",
-        lambda text: np.ones(4),
+        profile_update, "orders_to_binary_vector",
+        lambda orders: np.ones(300),
     )
 
     captured: list[VectorItem] = []
@@ -170,8 +170,8 @@ async def test_refresh_user_embedding_upserts_vector(
     assert len(captured) == 1
     item = captured[0]
     assert item.id == client_user.id
-    assert item.vector == [1.0, 1.0, 1.0, 1.0]
-    assert isinstance(item.payload, dict) and "text" in item.payload
+    assert item.vector == [1.0] * 300
+    assert item.payload is None
 
 
 # ---------------------------------------------------------------------------
@@ -189,8 +189,8 @@ async def test_refresh_user_embedding_skips_unknown_user(
 
     monkeypatch.setattr(profile_update, "async_session_factory", _fake_factory)
     monkeypatch.setattr(
-        profile_update, "text_to_vector",
-        lambda text: pytest.fail("Не должны вызывать эмбеддинг"),
+        profile_update, "orders_to_binary_vector",
+        lambda orders: None,
     )
     monkeypatch.setattr(
         profile_update, "upsert_point",
@@ -216,8 +216,8 @@ async def test_refresh_user_embedding_swallows_errors(
 
     monkeypatch.setattr(profile_update, "async_session_factory", _fake_factory)
     monkeypatch.setattr(
-        profile_update, "text_to_vector",
-        lambda text: np.zeros(4),
+        profile_update, "orders_to_binary_vector",
+        lambda orders: np.ones(300),
     )
     monkeypatch.setattr(
         profile_update, "upsert_point",

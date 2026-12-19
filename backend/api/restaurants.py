@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.recommendations.dish_ingredients import ingredients_for_menu
 from backend.api.schemas import MenuItemCreate, MenuItemUpdate, OrderReadyUpdate
 from backend.api.statuses import ACCEPTED, NEW, READY, set_order_status
 from backend.courier_locations import find_nearby_couriers
@@ -67,6 +68,7 @@ async def list_menu_items(
             "id": menu_item.id,
             "dish_id": dish.id,
             "dish_name": dish.name,
+            "ingredients": ingredients_for_menu(dish.name),
             "price": menu_item.price,
             "available": is_available,
         }
